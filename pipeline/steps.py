@@ -236,7 +236,7 @@ def ansible_pre_step(context: PreStepContext) -> Dict[str, Any]:
     logger.info("Ansible pre-step starting", exec_id=str(context.exec_env.exec_id))
     
     # Get terraform outputs from previous step
-    tf_outputs = context.previous_outputs.get("terraform_outputs", {})
+    tf_outputs = context.previous_outputs.get("terraform", {}).get("terraform_outputs", {})
     if not tf_outputs:
         raise ValueError("Terraform outputs required for Ansible step")
     
@@ -684,8 +684,12 @@ def run_ansible(exec_id: uuid.UUID, inputs: Dict[str, Any]) -> Dict[str, Any]:
     exec_env = ExecutionEnvironment(**inputs["exec_env"])
     tf_outputs = inputs.get("terraform_outputs", {})
     pre_step_results = inputs.get("pre_step_results", {})
-    
+
+    # Calculate absolute output dir BEFORE any chdir
+    output_dir_absolute = os.path.abspath(exec_env.output_dir)
+
     write_step_log(log_file, f"Ansible directory: {exec_env.ansible_dir}")
+    write_step_log(log_file, f"Absolute output dir: {output_dir_absolute}")
     write_step_log(log_file, f"Pre-step results: {list(pre_step_results.keys())}")
     
     if not tf_outputs:
@@ -889,15 +893,15 @@ def run_archive(exec_id: uuid.UUID, inputs: Dict[str, Any]) -> Dict[str, Any]:
     terraform_outputs = None
     ansible_outputs = None
     
-    if "terraform_outputs" in all_outputs:
+    if "terraform" in all_outputs and "terraform_outputs" in all_outputs["terraform"]:
         try:
-            terraform_outputs = TerraformOutputs(**all_outputs["terraform_outputs"])
+            terraform_outputs = TerraformOutputs(**all_outputs["terraform"]["terraform_outputs"])
         except Exception as e:
             logger.warning("Could not validate terraform outputs for manifest", error=str(e))
     
-    if "ansible_outputs" in all_outputs:
+    if "ansible" in all_outputs and "ansible_outputs" in all_outputs["ansible"]:
         try:
-            ansible_outputs = AnsibleOutputs(**all_outputs["ansible_outputs"])
+            ansible_outputs = AnsibleOutputs(**all_outputs["ansible"]["ansible_outputs"])
         except Exception as e:
             logger.warning("Could not validate ansible outputs for manifest", error=str(e))
     

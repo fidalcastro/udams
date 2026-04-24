@@ -119,7 +119,7 @@ class PipelineTestRunner:
                 study_name=study_config["study_name"],
                 environment=study_config["environment"],
                 taxonomy=study_config["taxonomy"],
-                uc_id="uc_test_terraform",  # Terraform only for testing
+                uc_id="uc_web_deployment",  # terraform -> ansible -> archive
                 user_input={
                     "deployment_type": "clinical_trial_web_infrastructure",
                     "aws_profile": self.aws_profile,
