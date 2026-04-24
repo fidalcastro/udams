@@ -8,6 +8,9 @@ Python-based pipeline engine for provisioning and configuring AWS infrastructure
 |---|---|
 | [README.md](README.md) | This file — quick start, known issues |
 | [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) | Full architecture, flow diagrams, component breakdown, data models |
+| [ENHANCED_PIPELINE_README.md](ENHANCED_PIPELINE_README.md) | Feature overview, usage examples, directory structure, step types |
+| [CODE_REVIEW.md](CODE_REVIEW.md) | Code review guide — concern separation, system design issues, logging, spot-instance readiness |
+| [FUTURE.md](FUTURE.md) | Phase-0 → Phase-3 roadmap, 21 CFR Part 11 compliance plan, queue/worker architecture |
 
 ## Quick Start
 
