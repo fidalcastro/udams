@@ -1,0 +1,83 @@
+name: Static Analysis
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  ruff:
+    name: Ruff (lint + format)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          allow-prereleases: true
+
+      - name: Install Ruff
+        run: pip install ruff
+
+      - name: Ruff lint
+        run: ruff check . --output-format=github
+
+      - name: Ruff format check
+        run: ruff format --check .
+
+  basedpyright:
+    name: Basedpyright (strict type check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          allow-prereleases: true
+
+      - name: Install dependencies
+        run: |
+          pip install basedpyright
+          pip install -e ".[dev]"
+          pip install boto3 boto3-stubs[s3,ec2] tenacity structlog
+
+      - name: Run basedpyright
+        run: basedpyright --outputjson | python .github/scripts/parse_basedpyright.py
+
+  ty:
+    name: ty (Astral type checker)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          allow-prereleases: true
+
+      - name: Install ty
+        run: pip install ty
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]" boto3 tenacity
+
+      - name: Run ty check
+        run: ty check .
+
+  summary:
+    name: Analysis Summary
+    runs-on: ubuntu-latest
+    needs: [ruff, basedpyright, ty]
+    if: always()
+    steps:
+      - name: Report
+        run: |
+          echo "### Static Analysis Results" >> $GITHUB_STEP_SUMMARY
+          echo "| Tool | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| Ruff (lint+format) | ${{ needs.ruff.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Basedpyright | ${{ needs.basedpyright.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| ty | ${{ needs.ty.result }} |" >> $GITHUB_STEP_SUMMARY
