@@ -1,0 +1,132 @@
+---
+# Nginx deployment playbook
+- name: Deploy Nginx Web Server
+  hosts: web_servers
+  become: yes
+  gather_facts: yes
+  
+  vars:
+    nginx_port: 80
+    app_name: "{{ study_name | default('clini-expert') }}"
+    deployment_timestamp: "{{ ansible_date_time.iso8601 }}"
+    
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+      tags: [setup]
+    
+    - name: Install Nginx
+      apt:
+        name: nginx
+        state: present
+      tags: [install]
+    
+    - name: Install additional packages
+      apt:
+        name: "{{ item }}"
+        state: present
+      loop:
+        - curl
+        - jq
+        - htop
+      tags: [install]
+    
+    - name: Create web directory
+      file:
+        path: "/var/www/{{ app_name }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: '0755'
+      tags: [setup]
+    
+    - name: Create custom HTML page
+      template:
+        src: index.html.j2
+        dest: "/var/www/{{ app_name }}/index.html"
+        owner: www-data
+        group: www-data
+        mode: '0644'
+      notify: restart nginx
+      tags: [deploy]
+    
+    - name: Create Nginx site configuration
+      template:
+        src: nginx-site.conf.j2
+        dest: "/etc/nginx/sites-available/{{ app_name }}"
+        owner: root
+        group: root
+        mode: '0644'
+      notify: restart nginx
+      tags: [config]
+    
+    - name: Enable Nginx site
+      file:
+        src: "/etc/nginx/sites-available/{{ app_name }}"
+        dest: "/etc/nginx/sites-enabled/{{ app_name }}"
+        state: link
+      notify: restart nginx
+      tags: [config]
+    
+    - name: Disable default Nginx site
+      file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: restart nginx
+      tags: [config]
+    
+    - name: Test Nginx configuration
+      command: nginx -t
+      register: nginx_test
+      changed_when: false
+      tags: [config]
+    
+    - name: Start and enable Nginx service
+      systemd:
+        name: nginx
+        state: started
+        enabled: yes
+      tags: [service]
+    
+    - name: Wait for Nginx to be available
+      wait_for:
+        port: "{{ nginx_port }}"
+        host: "{{ inventory_hostname }}"
+        delay: 5
+        timeout: 30
+      tags: [verify]
+    
+    - name: Test web server response
+      uri:
+        url: "http://{{ inventory_hostname }}:{{ nginx_port }}"
+        method: GET
+        return_content: yes
+      register: web_test
+      tags: [verify]
+    
+    - name: Create deployment info
+      copy:
+        content: |
+          {
+            "deployment_timestamp": "{{ deployment_timestamp }}",
+            "nginx_version": "{{ ansible_facts['packages']['nginx'][0]['version'] }}",
+            "app_name": "{{ app_name }}",
+            "server_ip": "{{ ansible_default_ipv4.address }}",
+            "public_ip": "{{ public_ip | default('unknown') }}",
+            "instance_id": "{{ instance_id | default('unknown') }}",
+            "nginx_status": "{{ 'active' if nginx_test.rc == 0 else 'error' }}",
+            "web_test_status": "{{ 'success' if web_test.status == 200 else 'failed' }}"
+          }
+        dest: "/var/www/{{ app_name }}/deployment-info.json"
+        owner: www-data
+        group: www-data
+        mode: '0644'
+      tags: [info]
+  
+  handlers:
+    - name: restart nginx
+      systemd:
+        name: nginx
+        state: restarted

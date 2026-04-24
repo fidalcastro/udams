@@ -3,26 +3,6 @@ import json
 import sys
 from datetime import datetime
 from typing import Any, Dict, Optional
-from enum import Enum
-
-class LogEvent(Enum):
-    """Constant event types for structured logging"""
-    APP_START = "APP_START"
-    APP_STOP = "APP_STOP"
-    API_REQUEST = "API_REQUEST"
-    API_RESPONSE = "API_RESPONSE"
-    API_ERROR = "API_ERROR"
-    DATABASE_QUERY = "DATABASE_QUERY"
-    DATABASE_ERROR = "DATABASE_ERROR"
-    AUTHENTICATION = "AUTHENTICATION"
-    AUTHORIZATION = "AUTHORIZATION"
-    USER_ACTION = "USER_ACTION"
-    VALIDATION_ERROR = "VALIDATION_ERROR"
-    BUSINESS_LOGIC_ERROR = "BUSINESS_LOGIC_ERROR"
-    EXTERNAL_SERVICE_CALL = "EXTERNAL_SERVICE_CALL"
-    CACHE_HIT = "CACHE_HIT"
-    CACHE_MISS = "CACHE_MISS"
-    PERFORMANCE_METRIC = "PERFORMANCE_METRIC"
 
 
 class JSONFormatter(logging.Formatter):
@@ -34,7 +14,6 @@ class JSONFormatter(logging.Formatter):
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
-            "event": getattr(record, "event", None),
         }
 
         if hasattr(record, "extra_data"):
@@ -64,31 +43,33 @@ class JSONLogger:
             file_handler.setFormatter(JSONFormatter())
             self.logger.addHandler(file_handler)
 
-    def log_event(
-        self,
-        event: LogEvent,
-        level: str = "INFO",
-        message: str = "",
-        **kwargs: Any,
-    ) -> None:
-        """Log a structured event with extra data"""
-        log_method = getattr(self.logger, level.lower(), self.logger.info)
-        extra_record = {"event": event.value}
-        extra_record.update(kwargs)
+    def info(self, message: str, **kwargs: Any) -> None:
+        """Log info message with optional extra data"""
+        if kwargs:
+            self.logger.info(message, extra={"extra_data": kwargs})
+        else:
+            self.logger.info(message)
 
-        log_method(message, extra={"extra_data": extra_record})
+    def error(self, message: str, **kwargs: Any) -> None:
+        """Log error message with optional extra data"""
+        if kwargs:
+            self.logger.error(message, extra={"extra_data": kwargs})
+        else:
+            self.logger.error(message)
 
-    def info(self, event: LogEvent, message: str = "", **kwargs: Any) -> None:
-        self.log_event(event, "INFO", message, **kwargs)
+    def warning(self, message: str, **kwargs: Any) -> None:
+        """Log warning message with optional extra data"""
+        if kwargs:
+            self.logger.warning(message, extra={"extra_data": kwargs})
+        else:
+            self.logger.warning(message)
 
-    def error(self, event: LogEvent, message: str = "", **kwargs: Any) -> None:
-        self.log_event(event, "ERROR", message, **kwargs)
-
-    def warning(self, event: LogEvent, message: str = "", **kwargs: Any) -> None:
-        self.log_event(event, "WARNING", message, **kwargs)
-
-    def debug(self, event: LogEvent, message: str = "", **kwargs: Any) -> None:
-        self.log_event(event, "DEBUG", message, **kwargs)
+    def debug(self, message: str, **kwargs: Any) -> None:
+        """Log debug message with optional extra data"""
+        if kwargs:
+            self.logger.debug(message, extra={"extra_data": kwargs})
+        else:
+            self.logger.debug(message)
 
 
 # Global logger instance
